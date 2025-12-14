@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<title>Registro di Classe – Versione Presentabile</title>
+<style>
+body{font-family:Arial;background:#f2f2f2;margin:20px}
+h1{text-align:center}
+.stats{display:flex;justify-content:center;gap:20px;margin-bottom:20px}
+.box{background:#fff;padding:15px;border-radius:10px;width:200px;text-align:center;font-size:18px;box-shadow:0 2px 5px rgba(0,0,0,.2)}
+table{width:100%;border-collapse:collapse}
+th,td{background:#fff;padding:10px;border-bottom:1px solid #ddd}
+button{margin:2px;padding:6px 10px;border:none;border-radius:5px;cursor:pointer;color:#fff}
+.lo{background:#3498db}.ls{background:#9b59b6}.rms{background:#e67e22}.rmd{background:#e74c3c}.rientra{background:#2ecc71}
+ul#archivioDate li{cursor:pointer;color:#3498db;margin-bottom:5px;display:flex;justify-content:space-between;align-items:center}
+ul#archivioDate li:hover{text-decoration:underline}
+.stato-label{padding:5px 10px;border-radius:5px;color:#fff;display:inline-block;min-width:120px;text-align:center}
+.stato-Presente{background:#2ecc71}
+.stato-Licenza-Ordinaria{background:#85c1e9}
+.stato-Licenza-Straordinaria{background:#9b59b6}
+.stato-RMS{background:#f0b27a}
+.stato-RMD{background:#f1948a}
+.delete-archive{color:#e74c3c;cursor:pointer;font-weight:bold;margin-left:10px}
+</style>
+</head>
+<body>
+
+<h1>Registro di Classe – <span id="data"></span></h1>
+<div id="timer" style="position:fixed;top:20px;right:20px;background:#000;color:#fff;padding:10px 15px;border-radius:10px;font-size:16px;box-shadow:0 2px 5px rgba(0,0,0,.3)">Tempo al reset: --:--:--</div>
+
+<div class="stats">
+  <div class="box" id="effettiva"></div>
+  <div class="box" id="presente"></div>
+  <div class="box" id="assente"></div>
+</div>
+
+<table>
+<thead><tr><th>Nome</th><th>Stato</th><th>Giorni Residui</th><th>Azioni</th></tr></thead>
+<tbody id="tabella"></tbody>
+</table>
+
+<hr>
+<h2>📅 Archivio giornaliero</h2>
+<p id="archivioMsg">Caricamento archivi...</p>
+<ul id="archivioDate"></ul>
+<div id="archivioDettaglio" style="display:none;background:#fff;padding:15px;border-radius:10px;box-shadow:0 2px 5px rgba(0,0,0,.2)">
+  <h3>Registro del <span id="archivioData"></span></h3>
+  <table style="width:100%;border-collapse:collapse">
+    <thead>
+      <tr><th>Nome</th><th>Stato</th><th>Giorni residui</th></tr>
+    </thead>
+    <tbody id="archivioTabella"></tbody>
+  </table>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+
+const nomi = [
+'1. ACAM Rossi','2. CAM Bianchi','3. ACAM Bruno','4. CAM Conti','5. ACAM Colombo','6. CAM De Luca','7. ACAM Esposito','8. CAM Ferrari','9. ACAM Fontana','10. CAM Galli',
+'11. ACAM Greco','12. CAM Lombardi','13. ACAM Mancini','14. CAM Marino','15. ACAM Moretti','16. CAM Neri','17. ACAM Piras','18. CAM Rizzo','19. ACAM Rossi','20. CAM Sala',
+'21. ACAM Santoro','22. CAM Sanna','23. ACAM Vitale','24. CAM Zanetti','25. ACAM Alfieri','26. CAM Bianchi','27. ACAM Bruno','28. CAM Conti','29. ACAM Colombo','30. CAM De Luca',
+'31. ACAM Esposito','32. CAM Ferrari','33. ACAM Fontana','34. CAM Galli','35. ACAM Greco','36. CAM Lombardi','37. ACAM Mancini','38. CAM Marino','39. ACAM Moretti','40. CAM Neri',
+'41. ACAM Piras','42. CAM Rizzo','43. ACAM Rossi','44. CAM Sala','45. ACAM Santoro','46. CAM Sanna','47. ACAM Vitale','48. CAM Zanetti','49. ACAM Alfieri','50. CAM Bianchi',
+'51. ACAM Bruno','52. CAM Conti','53. ACAM Colombo','54. CAM De Luca','55. ACAM Esposito','56. CAM Ferrari','57. ACAM Fontana','58. CAM Galli','59. ACAM Greco','60. CAM Lombardi',
+'61. ACAM Mancini','62. CAM Marino','63. ACAM Moretti','64. CAM Neri','65. ACAM Piras','66. CAM Rizzo','67. ACAM Rossi','68. CAM Sala','69. ACAM Santoro','70. CAM Sanna',
+'71. ACAM Vitale','72. CAM Zanetti','73. ACAM Alfieri','74. CAM Bianchi','75. ACAM Bruno','76. CAM Conti','77. ACAM Colombo','78. CAM De Luca','79. ACAM Esposito','80. CAM Ferrari',
+'81. ACAM Fontana','82. CAM Galli','83. ACAM Greco','84. CAM Lombardi','85. ACAM Mancini','86. CAM Marino','87. ACAM Moretti','88. CAM Neri','89. ACAM Piras','90. CAM Rizzo',
+'91. ACAM Rossi','92. CAM Sala','93. ACAM Santoro','94. CAM Sanna','95. ACAM Vitale','96. CAM Zanetti','97. ACAM Alfieri','98. CAM Bianchi','99. ACAM Bruno','100. CAM Conti'
+];
+
+const tbody = document.getElementById('tabella');
+const listaDate = document.getElementById('archivioDate');
+const dettaglio = document.getElementById('archivioDettaglio');
+const dettaglioData = document.getElementById('archivioData');
+const archivioTabella = document.getElementById('archivioTabella');
+
+let registro = JSON.parse(localStorage.getItem('registro_attivo')) || {};
+let archivio = JSON.parse(localStorage.getItem('registro_archivio')) || {};
+let ultimaData = localStorage.getItem('ultima_data') || (() => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+})();
+
+function getDataLocale(){
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function resetTabella(){
+  tbody.innerHTML = '';
+  nomi.forEach(nome => {
+    if(!registro[nome]) registro[nome]={stato:'Presente', giorni:0};
+    const tr = document.createElement('tr');
+    const statoClasse = `stato-label stato-${registro[nome].stato.replace(/ /g,'-')}`;
+    tr.innerHTML = `<td>${nome}</td>
+      <td id='stato-${nome}'><span class='${statoClasse}'>${registro[nome].stato}</span></td>
+      <td id='giorni-${nome}'>${registro[nome].giorni}</td>
+      <td>
+      <button class='lo' onclick="setStato('${nome}','Licenza Ordinaria')">LO</button>
+      <button class='ls' onclick="setStato('${nome}','Licenza Straordinaria')">LS</button>
+      <button class='rms' onclick="setStato('${nome}','RMS',true)">RMS</button>
+      <button class='rmd' onclick="setStato('${nome}','RMD',true)">RMD</button>
+      <button class='rientra' onclick="setStato('${nome}','Presente')">Rientra</button>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function aggiornaStats(){
+  const eff = nomi.length;
+  const ass = Object.values(registro).filter(p => p.stato !== 'Presente').length;
+  document.getElementById('effettiva').innerText = 'Forza Effettiva: ' + eff;
+  document.getElementById('presente').innerText = 'Forza Presente: ' + (eff-ass);
+  document.getElementById('assente').innerText = 'Forza Assente: ' + ass;
+  localStorage.setItem('registro_attivo', JSON.stringify(registro));
+}
+
+window.setStato = function(nome, stato, chiedi=false){
+  let giorni = 0;
+  if(chiedi) giorni = parseInt(prompt('Per quanti giorni?')) || 0;
+  registro[nome] = {stato, giorni};
+  const statoSpan = document.getElementById('stato-'+nome).querySelector('span');
+  statoSpan.className = `stato-label stato-${stato.replace(/ /g,'-')}`;
+  statoSpan.textContent = stato;
+  document.getElementById('giorni-'+nome).innerText = giorni;
+  aggiornaStats();
+}
+
+function aggiornaGiorno(){
+  const dataOggi = getDataLocale();
+  document.getElementById('data').innerText = dataOggi;
+  if(dataOggi !== ultimaData){
+    if(Object.keys(registro).length > 0){
+      archivio[ultimaData] = JSON.parse(JSON.stringify(registro));
+      localStorage.setItem('registro_archivio', JSON.stringify(archivio));
+    }
+    nomi.forEach(nome => {
+      if(registro[nome] && registro[nome].giorni > 0){
+        registro[nome].giorni -= 1;
+        if(registro[nome].giorni === 0){
+          registro[nome].stato = 'Presente';
+        }
+      } else {
+        if(!registro[nome]) registro[nome]={stato:'Presente', giorni:0};
+      }
+    });
+    ultimaData = dataOggi;
+    localStorage.setItem('ultima_data', ultimaData);
+    resetTabella();
+    aggiornaStats();
+  }
+}
+
+const timerBox = document.getElementById('timer');
+function aggiornaTimer(){
+  aggiornaGiorno();
+  const now = new Date();
+  const mezzanotte = new Date();
+  mezzanotte.setHours(24,0,0,0);
+  const diff = mezzanotte.getTime() - now.getTime();
+  const h = Math.floor(diff/3600000);
+  const m = Math.floor((diff%3600000)/60000);
+  const s = Math.floor((diff%60000)/1000);
+  timerBox.textContent = `Tempo al reset: ${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
+resetTabella();
+aggiornaStats();
+aggiornaTimer();
+setInterval(aggiornaTimer, 1000);
+
+// Archivio
+if(Object.keys(archivio).length > 0){
+  document.getElementById('archivioMsg').style.display='none';
+  Object.keys(archivio).sort().reverse().forEach(data => {
+    const assenti = Object.values(archivio[data]).filter(p => p.stato !== 'Presente').length;
+    const li = document.createElement('li');
+    li.innerHTML = `<span onclick='visualizzaArchivio("${data}")'>${data} – Assenti: ${assenti}</span><span class='delete-archive' onclick='eliminaArchivio("${data}", event)'>&times;</span>`;
+    listaDate.appendChild(li);
+  });
+}
+
+window.visualizzaArchivio = function(data){
+  archivioTabella.innerHTML = '';
+  dettaglioData.textContent = data;
+  Object.keys(archivio[data]).forEach(nome => {
+    const stato = archivio[data][nome].stato;
+    const giorni = archivio[data][nome].giorni;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${nome}</td><td><span class='stato-label stato-${stato.replace(/ /g,'-')}'>${stato}</span></td><td>${giorni}</td>`;
+    archivioTabella.appendChild(tr);
+  });
+  dettaglio.style.display='block';
+}
+
+window.eliminaArchivio = function(data,event){
+  event.stopPropagation();
+  if(confirm(`Eliminare l'archivio del giorno ${data}?`)){
+    delete archivio[data];
+    localStorage.setItem('registro_archivio', JSON.stringify(archivio));
+    location.reload();
+  }
+}
+});
+</script>
+</body>
+</html>
